@@ -1,6 +1,8 @@
-use tokio::time::{sleep, Duration, Instant};
 use crate::client::SolanaClient;
+use crate::error::TxSureError;
+use crate::types::TransactionDetails;
 use crate::verify::verify_transaction;
+use tokio::time::{Duration, Instant, sleep};
 
 pub async fn wait_for_transaction(
     client: &SolanaClient,
@@ -8,32 +10,23 @@ pub async fn wait_for_transaction(
     to: &str,
     amount: u64,
     timeout_secs: u64,
-) -> Result<bool, String> {
+) -> Result<Option<TransactionDetails>, TxSureError> {
     let deadline = Instant::now() + Duration::from_secs(timeout_secs);
 
     loop {
-        let found = match verify_transaction(client, from, to, amount).await {
-            Ok(v) => v,
-            Err(_) => false,
-        };
-
-        if found {
-            return Ok(true);
+        match verify_transaction(client, from, to, amount).await {
+            Ok(Some(details)) => return Ok(Some(details)),
+            Ok(None) => {}
+            Err(e) if e.is_retryable() => {
+                // Transient error - continue polling
+            }
+            Err(e) => return Err(e),
         }
 
-        let now = Instant::now();
-
-        if now >= deadline {
-            return Ok(false);
+        if Instant::now() >= deadline {
+            return Ok(None);
         }
 
-        let remaining = deadline - now;
-        let sleep_time = if remaining > Duration::from_secs(3) {
-            Duration::from_secs(3)
-        } else {
-            remaining
-        };
-
-        sleep(sleep_time).await;
+        sleep(Duration::from_secs(3)).await;
     }
 }

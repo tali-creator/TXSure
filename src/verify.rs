@@ -1,8 +1,17 @@
-use serde_json::Value;
-use crate::types::Transfer;
 use crate::client::SolanaClient;
+use crate::error::TxSureError;
+use crate::types::TransactionDetails;
+use serde_json::Value;
 
-pub fn extract_transfers(tx: &Value) -> Vec<Transfer> {
+// Simple struct for internal use during extraction
+pub struct ExtractedTransfer {
+    pub from: String,
+    pub to: String,
+    pub lamports: u64,
+    pub success: bool,
+}
+
+pub fn extract_transfers(tx: &Value) -> Vec<ExtractedTransfer> {
     let mut transfers = Vec::new();
 
     let success = tx
@@ -20,15 +29,10 @@ pub fn extract_transfers(tx: &Value) -> Vec<Transfer> {
     };
 
     for instruction in instructions {
-        let program = instruction
-            .get("program")
-            .and_then(|p| p.as_str());
+        let program = instruction.get("program").and_then(|p| p.as_str());
 
-        let instruction_type = instruction
-            .pointer("/parsed/type")
-            .and_then(|t| t.as_str());
+        let instruction_type = instruction.pointer("/parsed/type").and_then(|t| t.as_str());
 
-        // ✅ Only proceed if valid system transfer
         if program != Some("system") || instruction_type != Some("transfer") {
             continue;
         }
@@ -38,7 +42,7 @@ pub fn extract_transfers(tx: &Value) -> Vec<Transfer> {
             .and_then(|v| v.as_str())
         {
             Some(v) => v.to_string(),
-            None => continue, // ✅ skip invalid
+            None => continue,
         };
 
         let to = match instruction
@@ -46,7 +50,7 @@ pub fn extract_transfers(tx: &Value) -> Vec<Transfer> {
             .and_then(|v| v.as_str())
         {
             Some(v) => v.to_string(),
-            None => continue, // ✅ skip invalid
+            None => continue,
         };
 
         let lamports = match instruction
@@ -54,10 +58,10 @@ pub fn extract_transfers(tx: &Value) -> Vec<Transfer> {
             .and_then(|v| v.as_u64())
         {
             Some(v) => v,
-            None => continue, // ✅ skip invalid
+            None => continue,
         };
 
-        transfers.push(Transfer {
+        transfers.push(ExtractedTransfer {
             from,
             to,
             lamports,
@@ -73,12 +77,11 @@ pub async fn verify_transaction(
     from: &str,
     to: &str,
     amount: u64,
-) -> Result<bool, String> {
+) -> Result<Option<TransactionDetails>, TxSureError> {
     let signatures = client.get_signatures_for_address(to, 20).await?;
 
     for signature in signatures {
         let tx = client.get_transaction(&signature).await?;
-
         let transfers = extract_transfers(&tx);
 
         for transfer in transfers {
@@ -87,10 +90,39 @@ pub async fn verify_transaction(
                 && transfer.lamports == amount
                 && transfer.success
             {
-                return Ok(true);
+                // Extract additional transaction details
+                let block_time = tx.get("blockTime").and_then(|v| v.as_u64());
+                let slot = tx.get("slot").and_then(|v| v.as_u64());
+
+                let fee = tx.pointer("/meta/fee").and_then(|v| v.as_u64());
+
+                let status = if transfer.success {
+                    "confirmed"
+                } else {
+                    "failed"
+                }
+                .to_string();
+
+                let timestamp = block_time.map(|bt| bt as i64);
+
+                let details = TransactionDetails {
+                    signature: signature.clone(),
+                    from: transfer.from,
+                    to: transfer.to,
+                    amount_lamports: transfer.lamports,
+                    amount_sol: transfer.lamports as f64 / 1_000_000_000.0,
+                    success: transfer.success,
+                    timestamp,
+                    block_time,
+                    slot,
+                    fee,
+                    status,
+                };
+
+                return Ok(Some(details));
             }
         }
     }
 
-    Ok(false)
+    Ok(None)
 }

@@ -1,8 +1,11 @@
 use clap::{Parser, Subcommand};
 
 #[derive(Parser)]
-#[command(name = "txsure", about = "Solana transaction verifier")]
+#[command(name = "tx_sure", about = "Solana transaction verifier")]
 pub struct Cli {
+    #[arg(long, global = true, default_value = "https://api.devnet.solana.com")]
+    pub rpc_url: String,
+
     #[command(subcommand)]
     pub command: Command,
 }
@@ -18,6 +21,9 @@ pub enum Command {
 
         #[arg(long)]
         amount: u64,
+
+        #[arg(long, default_value_t = false)]
+        json: bool,
     },
     Wait {
         #[arg(long)]
@@ -31,6 +37,9 @@ pub enum Command {
 
         #[arg(long, default_value_t = 60)]
         timeout: u64,
+
+        #[arg(long, default_value_t = false)]
+        json: bool,
     },
 }
 
