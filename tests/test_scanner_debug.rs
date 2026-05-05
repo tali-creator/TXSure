@@ -1,10 +1,10 @@
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
+use tokio::time::Duration;
 use tx_sure::client::SolanaClient;
 use tx_sure::scanner::TransactionScanner;
-use tokio::time::Duration;
-use std::sync::{
-    atomic::{AtomicUsize, Ordering},
-    Arc,
-};
 
 const DEVNET_RPC: &str = "https://api.devnet.solana.com";
 const MONITOR_WALLET: &str = "iLWwYn2o12vdHmfdC4N8WwjuWicH13aK77L7YtCm84F";
@@ -31,18 +31,30 @@ async fn test_scanner_debug() {
                 println!("\n📝 Fetching most recent transaction...");
                 match client.get_transaction(&sigs[0]).await {
                     Ok(tx) => {
-                        let transfers = tx_sure::verify::extract_transfers(&tx);
-                        println!("   Found {} transfers in latest transaction", transfers.len());
+                        let transfers = tx_sure::core::verify::extract_transfers(&tx);
+                        println!(
+                            "   Found {} transfers in latest transaction",
+                            transfers.len()
+                        );
                         for transfer in &transfers {
                             println!("   From: {}...", &transfer.from[..8]);
                             println!("   To:   {}...", &transfer.to[..8]);
-                            println!("   Amount: {} SOL", transfer.lamports as f64 / 1_000_000_000.0);
+                            println!(
+                                "   Amount: {} SOL",
+                                transfer.lamports as f64 / 1_000_000_000.0
+                            );
                         }
                         if transfers.is_empty() {
                             // Print raw JSON so we can see the actual structure
                             println!("   ⚠️  No transfers extracted. Raw tx snippet:");
-                            if let Some(instructions) = tx.pointer("/transaction/message/instructions") {
-                                println!("   instructions: {}", &instructions.to_string()[..instructions.to_string().len().min(400)]);
+                            if let Some(instructions) =
+                                tx.pointer("/transaction/message/instructions")
+                            {
+                                println!(
+                                    "   instructions: {}",
+                                    &instructions.to_string()
+                                        [..instructions.to_string().len().min(400)]
+                                );
                             } else {
                                 println!("   (no instructions field found)");
                             }
@@ -65,15 +77,20 @@ async fn test_scanner_debug() {
     let scanner_clone = Arc::clone(&scanner);
 
     let _handle = tokio::spawn(async move {
-        let _ = scanner_clone.start(move |tx_info| {
-            let count = tx_count_clone.fetch_add(1, Ordering::SeqCst) + 1;
-            println!("\n🎉 TRANSACTION #{} DETECTED!", count);
-            println!("   Signature: {}...", &tx_info.signature[..16]);
-            println!("   From: {}...", &tx_info.from[..8.min(tx_info.from.len())]);
-            println!("   To:   {}...", &tx_info.to[..8.min(tx_info.to.len())]);
-            println!("   Amount: {} SOL ({} lamports)", tx_info.amount_sol, tx_info.amount_lamports);
-            println!("   Success: {}", tx_info.success);
-        }).await;
+        let _ = scanner_clone
+            .start(move |tx_info| {
+                let count = tx_count_clone.fetch_add(1, Ordering::SeqCst) + 1;
+                println!("\n🎉 TRANSACTION #{} DETECTED!", count);
+                println!("   Signature: {}...", &tx_info.signature[..16]);
+                println!("   From: {}...", &tx_info.from[..8.min(tx_info.from.len())]);
+                println!("   To:   {}...", &tx_info.to[..8.min(tx_info.to.len())]);
+                println!(
+                    "   Amount: {} SOL ({} lamports)",
+                    tx_info.amount_sol, tx_info.amount_lamports
+                );
+                println!("   Success: {}", tx_info.success);
+            })
+            .await;
     });
 
     // 120 second countdown
@@ -81,7 +98,10 @@ async fn test_scanner_debug() {
         tokio::time::sleep(Duration::from_secs(1)).await;
         if second % 10 == 0 {
             let caught = tx_count.load(Ordering::SeqCst);
-            println!("⏳ {} seconds elapsed - {} transactions caught", second, caught);
+            println!(
+                "⏳ {} seconds elapsed - {} transactions caught",
+                second, caught
+            );
         }
     }
 
@@ -95,7 +115,10 @@ async fn test_scanner_debug() {
     println!("   📊 Total transactions detected: {}", final_count);
 
     if final_count > 0 {
-        println!("   ✅ SUCCESS! Scanner detected {} transaction(s)!", final_count);
+        println!(
+            "   ✅ SUCCESS! Scanner detected {} transaction(s)!",
+            final_count
+        );
     } else {
         println!("   ⚠️  No transactions detected.");
         println!("\n   Possible reasons:");

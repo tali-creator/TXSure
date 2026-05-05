@@ -1,7 +1,7 @@
 use crate::client::SolanaClient;
+use crate::core::verify::verify_transaction;
 use crate::error::TxSureError;
 use crate::types::TransactionDetails;
-use crate::verify::verify_transaction;
 use tokio::time::{Duration, Instant, sleep};
 
 pub async fn wait_for_transaction(

@@ -1,10 +1,7 @@
-mod cli;
-
-use cli::{Command, parse_args};
+use tx_sure::cli::{Command, parse_args};
 use tx_sure::client::SolanaClient;
+use tx_sure::core::{verify_transaction, wait_for_transaction};
 use tx_sure::types::TransactionDetails;
-use tx_sure::verify::verify_transaction;
-use tx_sure::wait::wait_for_transaction;
 
 fn print_json_output(
     success: bool,

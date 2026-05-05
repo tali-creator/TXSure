@@ -1,6 +1,7 @@
 use tx_sure::client::SolanaClient;
+use tx_sure::core::extract_transfers;
+use tx_sure::core::verify_transaction;
 use tx_sure::error::TxSureError;
-use tx_sure::verify::{extract_transfers, verify_transaction};
 
 const DEVNET_RPC: &str = "https://api.devnet.solana.com";
 const TEST_WALLET: &str = "CPY44bxSuBNYmLTfXr7jVasvCjebb3uFqUAJNfVJ615D";

@@ -1,7 +1,7 @@
 use crate::error::TxSureError;
 use crate::types::TimeRange;
 use reqwest::Client;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 #[derive(Clone)]
 pub struct SolanaClient {

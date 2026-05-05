@@ -1,5 +1,5 @@
 use tx_sure::client::SolanaClient;
-use tx_sure::wait::wait_for_transaction;
+use tx_sure::core::wait_for_transaction;
 
 const DEVNET_RPC: &str = "https://api.devnet.solana.com";
 

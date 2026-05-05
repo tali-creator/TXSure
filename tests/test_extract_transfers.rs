@@ -1,5 +1,5 @@
 use serde_json::json;
-use tx_sure::verify::extract_transfers;
+use tx_sure::core::extract_transfers;
 
 #[test]
 fn test_extract_valid_sol_transfer() {

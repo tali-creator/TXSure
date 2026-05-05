@@ -1,14 +1,14 @@
 use std::sync::{
-    atomic::{AtomicBool, Ordering},
     Arc,
+    atomic::{AtomicBool, Ordering},
 };
 use tokio::sync::Mutex;
-use tokio::time::{sleep, Duration};
+use tokio::time::{Duration, sleep};
 
 use crate::client::SolanaClient;
+use crate::core::extract_transfers;
 use crate::error::TxSureError;
 use crate::types::TransactionInfo;
-use crate::verify::extract_transfers;
 
 const LAMPORTS_PER_SOL: f64 = 1_000_000_000.0;
 
@@ -39,7 +39,11 @@ impl TransactionScanner {
             match self.client.get_transaction(signature).await {
                 Ok(tx) => return Ok(tx),
                 Err(TxSureError::TransactionNotFound) if attempt < max_retries - 1 => {
-                    eprintln!("[scanner] tx not ready yet, retry {}: {}", attempt + 1, signature);
+                    eprintln!(
+                        "[scanner] tx not ready yet, retry {}: {}",
+                        attempt + 1,
+                        signature
+                    );
                     sleep(Duration::from_secs(retry_delay_secs)).await;
                     continue;
                 }
@@ -100,13 +104,11 @@ impl TransactionScanner {
                 let mut last = last_sig_arc.lock().await;
 
                 let new_signatures: Vec<String> = match last.as_ref() {
-                    Some(anchor) => {
-                        signatures
-                            .iter()
-                            .take_while(|s| *s != anchor)
-                            .cloned()
-                            .collect()
-                    }
+                    Some(anchor) => signatures
+                        .iter()
+                        .take_while(|s| *s != anchor)
+                        .cloned()
+                        .collect(),
                     None => {
                         *last = Some(signatures[0].clone());
                         continue;

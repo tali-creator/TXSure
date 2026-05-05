@@ -1,7 +1,7 @@
 use crate::client::SolanaClient;
+use crate::core::extract_transfers;
 use crate::error::TxSureError;
 use crate::types::{TimeRange, TransactionInfo};
-use crate::verify::extract_transfers;
 
 const LAMPORTS_PER_SOL: f64 = 1_000_000_000.0;
 
